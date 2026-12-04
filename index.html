@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>継子立てラボ｜『塵劫記』の数え方パズル</title>
+<meta name="description" content="江戸時代の算術書『塵劫記』に載る数え方パズル「継子立て」を体験できるシミュレーター。物語モード（白石15・黒石15、10番目ごと）と自由モード（ヨセフスの問題）で遊べます。">
+<meta name="theme-color" content="#2e2a26">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="継子立てラボ">
+<meta name="application-name" content="継子立てラボ">
+<style>
+  :root{
+    --paper:#faf6ee; --paper2:#f3ecdc; --ink:#2b2620; --ink-soft:#5a5245;
+    --accent:#a33327; --accent2:#1f4e5f; --gold:#c9922e;
+    --card:#fffdf7; --line:#d8cdb4;
+    --stone-w:#fdfdf8; --stone-b:#33302b;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0;}
+  body{
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;
+    background:var(--paper); color:var(--ink); font-size:17px; line-height:1.65;
+  }
+  .serif{font-family:"Hiragino Mincho ProN","Yu Mincho",YuMincho,"MS PMincho",serif;}
+  #app{max-width:640px; margin:0 auto; padding:0 14px 48px;}
+  .screen{display:none;}
+  .screen.active{display:block; animation:fadein .25s ease;}
+  @keyframes fadein{from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:none;}}
+
+  /* ---------- buttons ---------- */
+  .btn{
+    display:block; width:100%; min-height:56px; margin:10px 0; padding:12px 18px;
+    font-size:20px; font-weight:700; color:var(--ink);
+    background:var(--card); border:2px solid var(--ink); border-radius:14px;
+    cursor:pointer; font-family:inherit;
+  }
+  .btn:active{transform:translateY(1px);}
+  .btn.primary{background:var(--accent); border-color:var(--accent); color:#fff;}
+  .btn.blue{background:var(--accent2); border-color:var(--accent2); color:#fff;}
+  .btn.gold{background:var(--gold); border-color:var(--gold); color:#fff;}
+  .btn.small{min-height:48px; font-size:17px; padding:8px 14px;}
+  .btn:disabled{opacity:.45; cursor:default;}
+  .btn-row{display:flex; gap:10px;}
+  .btn-row .btn{flex:1;}
+  .icon-btn{
+    min-height:48px; min-width:56px; padding:6px 12px; font-size:20px;
+    background:var(--card); border:2px solid var(--line); border-radius:12px; cursor:pointer; font-family:inherit;
+  }
+
+  /* ---------- title screen ---------- */
+  #screen-title{text-align:center; padding-top:26px;}
+  #title-ring{position:relative; width:min(74vw,300px); aspect-ratio:1; margin:6px auto 2px;}
+  #title-ring .dot{
+    position:absolute; width:9.5%; aspect-ratio:1; border-radius:50%;
+    transform:translate(-50%,-50%); border:2px solid var(--ink);
+  }
+  #title-ring .dot.w{background:var(--stone-w);}
+  #title-ring .dot.b{background:var(--stone-b);}
+  #title-ring .ring-center{
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:56%; text-align:center;
+  }
+  .app-title{font-size:40px; letter-spacing:.06em; margin:0; line-height:1.25;}
+  .app-sub{font-size:17px; color:var(--ink-soft); margin:6px 0 0;}
+  .title-lead{font-size:16px; color:var(--ink-soft); margin:14px 6px 20px;}
+  .title-menu{max-width:420px; margin:0 auto;}
+
+  /* ---------- play screens ---------- */
+  .play-head{display:flex; align-items:center; gap:10px; margin:14px 0 4px;}
+  .play-head h2{font-size:24px; margin:0; flex:1; text-align:center;}
+  .status-card{
+    background:var(--card); border:1.5px solid var(--line); border-radius:14px;
+    padding:10px 14px; margin:10px 0; font-size:17px;
+  }
+  .status-card .big{font-size:20px; font-weight:700;}
+  .counts{display:flex; gap:10px; margin:10px 0;}
+  .count-box{
+    flex:1; text-align:center; background:var(--card); border:1.5px solid var(--line);
+    border-radius:14px; padding:8px 4px; font-size:16px;
+  }
+  .count-box .num{font-size:26px; font-weight:800; display:block; line-height:1.2;}
+  .chip{display:inline-block; width:18px; height:18px; border-radius:50%; border:2px solid var(--ink); vertical-align:-3px; margin-right:5px;}
+  .chip.w{background:var(--stone-w);} .chip.b{background:var(--stone-b);}
+
+  .board-wrap{display:flex; justify-content:center; margin:6px 0 2px;}
+  .board{
+    position:relative; width:min(94vw,520px); aspect-ratio:1;
+    background:radial-gradient(circle at 50% 50%, #fffdf7 0%, var(--paper2) 78%);
+    border:2px solid var(--line); border-radius:50%;
+  }
+  .stone{
+    position:absolute; border-radius:50%; transform:translate(-50%,-50%);
+    display:flex; align-items:center; justify-content:center;
+    border:2.5px solid var(--ink); font-weight:700; user-select:none;
+    transition:opacity .3s, box-shadow .15s, background .15s;
+  }
+  .stone.w{background:var(--stone-w); color:var(--ink);}
+  .stone.b{background:var(--stone-b); color:#f5f1e6;}
+  .stone .no{font-size:12px; pointer-events:none;}
+  .stone.removed{opacity:.14; box-shadow:none;}
+  .stone.removed::after{
+    content:"✕"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:15px; color:var(--accent); font-weight:900;
+  }
+  .stone.next{box-shadow:0 0 0 3px var(--paper), 0 0 0 5.5px var(--accent2);}
+  .stone.counting{box-shadow:0 0 0 3px var(--paper), 0 0 0 7px var(--gold), 0 0 18px 4px rgba(201,146,46,.55); z-index:3;}
+  .stone .badge{
+    position:absolute; top:-13px; right:-13px; min-width:27px; height:27px; padding:0 4px;
+    background:var(--accent); color:#fff; border-radius:999px; border:2px solid #fff;
+    font-size:15px; font-weight:800; display:none; align-items:center; justify-content:center; z-index:4;
+  }
+  .stone.counting .badge{display:flex;}
+
+  .message{
+    min-height:56px; background:#fdf3e3; border:1.5px solid var(--gold); border-radius:14px;
+    padding:10px 14px; margin:10px 0; font-size:17px;
+  }
+  .message:empty{display:none;}
+  .climax{
+    display:none; background:#fbeae8; border:2px solid var(--accent); border-radius:14px;
+    padding:14px 16px; margin:12px 0; font-size:18px;
+  }
+  .climax.show{display:block;}
+  .climax .quote{font-size:20px; font-weight:700; margin:6px 0 10px;}
+  .finish{
+    display:none; background:#e9f3ec; border:2px solid #3c7a4e; border-radius:14px;
+    padding:14px 16px; margin:12px 0; font-size:18px;
+  }
+  .finish.show{display:block;}
+  .finish .big{font-size:21px; font-weight:800;}
+  .order-panel{margin:14px 0;}
+  .order-panel h3{font-size:18px; margin:0 0 6px;}
+  .order-list{
+    background:var(--card); border:1.5px solid var(--line); border-radius:14px;
+    padding:10px 14px; font-size:16px; max-height:230px; overflow:auto;
+  }
+  .order-list ol{margin:0; padding-left:26px;}
+  .order-list .none{color:var(--ink-soft);}
+
+  /* ---------- free setup ---------- */
+  .setup-card{background:var(--card); border:1.5px solid var(--line); border-radius:14px; padding:12px 14px; margin:10px 0;}
+  .setup-card label{font-size:17px; font-weight:700; display:block; margin:8px 0 4px;}
+  .setup-card select{
+    width:100%; min-height:52px; font-size:19px; padding:6px 10px; font-family:inherit;
+    border:2px solid var(--ink); border-radius:10px; background:#fff;
+  }
+
+  /* ---------- help ---------- */
+  .help-body h3{font-size:20px; margin:20px 0 6px; border-left:6px solid var(--accent); padding-left:10px;}
+  .help-body p{margin:6px 0;}
+  .help-body ol,.help-body ul{margin:6px 0; padding-left:26px;}
+  .uta{
+    background:var(--card); border:1.5px solid var(--line); border-radius:14px;
+    padding:12px 16px; text-align:center; font-size:19px; letter-spacing:.12em; margin:10px 0;
+  }
+
+  .foot-note{font-size:13px; color:var(--ink-soft); text-align:center; margin-top:22px;}
+
+  /* ---------- print ---------- */
+  .print-only{display:none;}
+  @page{size:A4; margin:12mm;}
+  @media print{
+    body{background:#fff; font-size:12pt;}
+    #app{display:none !important;}
+    .print-only{display:block; width:186mm; margin:0 auto; color:#000;}
+    .print-only h1{font-size:19pt; margin:0 0 2mm; text-align:center;
+      font-family:"Hiragino Mincho ProN","Yu Mincho",serif;}
+    .print-only .p-sub{text-align:center; font-size:10.5pt; margin:0 0 4mm; color:#333;}
+    .print-only svg{display:block; margin:0 auto;}
+    .print-only h2{font-size:12.5pt; margin:4mm 0 1.5mm; border-left:5px solid #000; padding-left:3mm;}
+    .print-only p,.print-only li{font-size:11pt; line-height:1.55;}
+    .print-only p{margin:0 0 1.5mm;}
+    .print-only ol{margin:0; padding-left:7mm;}
+    .print-only .p-uta{text-align:center; font-size:12pt; letter-spacing:.15em; margin:2mm 0;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ======== タイトル画面 ======== -->
+  <section id="screen-title" class="screen active">
+    <div id="title-ring" aria-hidden="true"></div>
+    <h1 class="app-title serif">継子立てラボ</h1>
+    <p class="app-sub serif">― 『塵劫記』の数え方パズル ―</p>
+    <p class="title-lead">円に並んだ石を「10番目ごと」に外していく、江戸時代の数え方遊び。<br>物語の結末を、自分の手でたどってみましょう。</p>
+    <div class="title-menu">
+      <button class="btn primary" id="btn-to-story">物語モード（塵劫記）</button>
+      <button class="btn blue" id="btn-to-free">自由モード</button>
+      <button class="btn" id="btn-to-help">遊び方・歴史</button>
+    </div>
+    <p class="foot-note">音が出ます（各画面の 🔊 ボタンで切替できます）</p>
+  </section>
+
+  <!-- ======== 物語モード ======== -->
+  <section id="screen-story" class="screen">
+    <div class="play-head">
+      <button class="icon-btn" data-back aria-label="タイトルへ戻る">←</button>
+      <h2 class="serif">物語モード</h2>
+      <button class="icon-btn sound-toggle" aria-label="音のオン・オフ">🔊</button>
+    </div>
+    <div class="status-card">
+      白石（継子）15個・黒石（実の子）15個を円に並べ、<span class="big">10番目ごと</span>に外していきます。
+      数え始めの石を「1」と数えます。
+    </div>
+    <div class="counts">
+      <div class="count-box"><span class="chip w"></span>白石の残り<span class="num" id="story-w-left">15</span></div>
+      <div class="count-box"><span class="chip b"></span>黒石の残り<span class="num" id="story-b-left">15</span></div>
+      <div class="count-box">外れた石<span class="num" id="story-removed">0</span></div>
+    </div>
+    <div class="board-wrap"><div class="board" id="story-board"></div></div>
+    <div class="message serif" id="story-message"></div>
+    <div class="climax" id="story-climax">
+      <div>白石が14個、外れました。残った白石は1個だけです。</div>
+      <p class="quote serif">残った継子が言いました。<br>「今度は私から数えてください」</p>
+      <button class="btn gold" id="btn-recount">数え直す（白石から数える）</button>
+    </div>
+    <div class="finish" id="story-finish">
+      <p class="big serif">最後に残ったのは、継子（白石）でした。</p>
+      <p>数え直しのあとは、黒石が15個とも外れていきました。<br>並び方と数え始めを変えるだけで、結末が逆転する――江戸時代の人たちを驚かせた仕掛けです。</p>
+    </div>
+    <div class="btn-row">
+      <button class="btn primary" id="story-step">1つ進む</button>
+      <button class="btn blue" id="story-auto">自動で進む</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn" id="story-reset">最初から</button>
+      <button class="btn" id="story-print">この並びを印刷</button>
+    </div>
+    <div class="order-panel">
+      <h3>外れた順番</h3>
+      <div class="order-list" id="story-order"><span class="none">まだ外れた石はありません。</span></div>
+    </div>
+  </section>
+
+  <!-- ======== 自由モード ======== -->
+  <section id="screen-free" class="screen">
+    <div class="play-head">
+      <button class="icon-btn" data-back aria-label="タイトルへ戻る">←</button>
+      <h2 class="serif">自由モード</h2>
+      <button class="icon-btn sound-toggle" aria-label="音のオン・オフ">🔊</button>
+    </div>
+    <div class="setup-card">
+      <label for="free-n">石の数（5〜41個）</label>
+      <select id="free-n"></select>
+      <label for="free-k">何番目ごとに外すか（2〜12番目）</label>
+      <select id="free-k"></select>
+      <button class="btn primary small" id="free-start" style="margin-top:12px;">この設定で始める</button>
+    </div>
+    <div class="counts">
+      <div class="count-box">残りの石<span class="num" id="free-left">0</span></div>
+      <div class="count-box">外れた石<span class="num" id="free-removed">0</span></div>
+      <div class="count-box">次に外れるまで<span class="num" id="free-until">―</span></div>
+    </div>
+    <div class="board-wrap"><div class="board" id="free-board"></div></div>
+    <div class="message serif" id="free-message"></div>
+    <div class="finish" id="free-finish">
+      <p class="big serif" id="free-finish-text"></p>
+      <p>このような数え方の問題は、西洋では「ヨセフスの問題」と呼ばれています。</p>
+    </div>
+    <div class="btn-row">
+      <button class="btn primary" id="free-step">1つ進む</button>
+      <button class="btn blue" id="free-auto">自動で進む</button>
+    </div>
+    <button class="btn" id="free-reset">最初から</button>
+    <div class="order-panel">
+      <h3>外れた順番</h3>
+      <div class="order-list" id="free-order"><span class="none">まだ外れた石はありません。</span></div>
+    </div>
+  </section>
+
+  <!-- ======== 遊び方・歴史 ======== -->
+  <section id="screen-help" class="screen">
+    <div class="play-head">
+      <button class="icon-btn" data-back aria-label="タイトルへ戻る">←</button>
+      <h2 class="serif">遊び方・歴史</h2>
+      <button class="icon-btn sound-toggle" aria-label="音のオン・オフ">🔊</button>
+    </div>
+    <div class="help-body">
+      <h3>遊び方</h3>
+      <ol>
+        <li>石を円形に並べます。</li>
+        <li>数え始めの石を「1」として順に数え、決めた番目（物語モードでは10番目）の石を外します。</li>
+        <li>次は、外した石の<strong>次の石</strong>を「1」として数え直します。</li>
+        <li>これを繰り返し、最後に残る石を予想しながら進めましょう。「1つ進む」で1石ずつ、「自動で進む」で連続して数えられます。</li>
+      </ol>
+      <h3>継子立てとは</h3>
+      <p>「継子立て（ままこだて）」は、江戸時代の算術書『塵劫記（じんこうき）』（1627年、吉田光由）に載っている数え方の遊びです。継母（ままはは）が、継子を先に外そうと並び方を工夫したという物語で知られます。</p>
+      <p>白石15個（継子）と黒石15個（実の子）を決まった並びで円に置き、10番目ごとに外していくと、はじめは白石ばかりが外れていきます。ところが白石が14個外れたところで、残った継子が「今度は私から数えてください」と言い、その白石から数え直すと、今度は黒石ばかりが外れて、最後に残るのは継子になる――という仕掛けです。</p>
+      <h3>並びの頌（うた）</h3>
+      <p>並びは、黒と白の個数の並びを数字で覚える「頌」で伝えられました（黒から始めて、交互に数えます）。</p>
+      <div class="uta serif">2・1・3・5・2・2・4・1・1・3・1・2・2・1</div>
+      <p>つまり「黒2、白1、黒3、白5、黒2、白2、黒4、白1、黒1、白3、黒1、白2、黒2、白1」の順に並べます。合計は30個です。</p>
+      <h3>西洋では「ヨセフスの問題」</h3>
+      <p>円に並んだものを決まった番目ごとに外していく問題は、西洋では「ヨセフスの問題（Josephus problem）」として知られます。1世紀の歴史家フラウィウス・ヨセフスにまつわる物語に由来するとされ、自由モードはこの一般形です。石の数と間隔を変えると、最後に残る石がどう変わるか、試してみてください。</p>
+    </div>
+    <button class="btn" data-back>タイトルへ戻る</button>
+  </section>
+
+</div>
+
+<!-- ======== 印刷用（物語モードの並びと数え方） ======== -->
+<div class="print-only" id="print-sheet">
+  <h1>継子立て ― 『塵劫記』の数え方パズル</h1>
+  <p class="p-sub">白石15個（継子）・黒石15個（実の子）を下の図の並びで円に置き、10番目ごとに外していきます。</p>
+  <div id="print-diagram"></div>
+  <h2>並び方（頌）</h2>
+  <p class="p-uta">2・1・3・5・2・2・4・1・1・3・1・2・2・1</p>
+  <p>黒から始めて「黒2、白1、黒3、白5、黒2、白2、黒4、白1、黒1、白3、黒1、白2、黒2、白1」の順に、合計30個を円に並べます。石の中の数字は、並べた順の番号です。</p>
+  <h2>数え方</h2>
+  <ol>
+    <li>数え始めの石（1番の石）を「1」として時計回りに数え、10番目の石を外します。</li>
+    <li>次は、外した石の次の石を「1」として数え直し、また10番目を外します。</li>
+    <li>繰り返していくと、はじめは白石ばかりが外れていきます。</li>
+    <li>白石が14個外れたら、残った白石（14番）を「1」として数え直してみましょう。今度は黒石ばかりが外れ、最後に白石が残ります。</li>
+  </ol>
+  <p>「継子立て」は『塵劫記』（1627年、吉田光由）に載る江戸時代の遊びです。西洋では同じ形の問題が「ヨセフスの問題」と呼ばれています。</p>
+</div>
+
+<script>
+"use strict";
+/* ================= 基本データ ================= */
+var ARRANGEMENT = "BBWBBBWWWWWBBWWBBBBWBWWWBWWBBW"; // 黒=B・白=W、頌 2,1,3,5,2,2,4,1,1,3,1,2,2,1
+
+/* ================= 効果音（WebAudio） ================= */
+var soundOn = true;
+var audioCtx = null;
+function beep(freq, dur, type, vol, when){
+  if(!soundOn) return;
+  try{
+    if(!audioCtx){
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return;
+      audioCtx = new AC();
+    }
+    if(audioCtx.state === "suspended"){ audioCtx.resume(); }
+    var t = audioCtx.currentTime + (when || 0);
+    var osc = audioCtx.createOscillator();
+    var g = audioCtx.createGain();
+    osc.type = type || "sine";
+    osc.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.07, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(t); osc.stop(t + dur + 0.05);
+  }catch(e){ /* 音が出なくても動作は続ける */ }
+}
+function sndTick(){ beep(1320, 0.05, "sine", 0.05); }
+function sndRemove(){ beep(523, 0.14, "triangle", 0.09); beep(392, 0.16, "triangle", 0.07, 0.07); }
+function sndTurn(){ beep(784, 0.12, "sine", 0.08); beep(1047, 0.18, "sine", 0.08, 0.12); }
+function sndFinish(){ beep(659, 0.14, "sine", 0.08); beep(784, 0.14, "sine", 0.08, 0.13); beep(1047, 0.26, "sine", 0.09, 0.26); }
+
+/* ================= ゲームエンジン =================
+   ルール：alive[cur] が次に数える石で、それを cnt 番目として数える。
+   cnt が k に達した石を外し、外した次の石から cnt=1 で数え直す。 */
+function Game(opts){
+  this.k = opts.k;
+  this.story = !!opts.story;
+  this.onEvent = opts.onEvent || function(){};
+  this.reset(opts.stones);
+}
+Game.prototype.reset = function(stones){
+  this.stones = stones.map(function(s){ return {id:s.id, color:s.color, label:s.label, removed:false}; });
+  this.alive = this.stones.slice();
+  this.cur = 0; this.cnt = 1;
+  this.removedList = [];
+  this.whiteRemoved = 0;
+  this.phase = this.story ? "main" : "play"; // main → climax → recount → done
+  this.finished = false;
+  this.countedId = null; this.countedAs = 0;
+};
+Game.prototype.step = function(){
+  if(this.finished || this.phase === "climax") return;
+  var st = this.alive[this.cur];
+  if(!st) return;
+  this.countedId = st.id; this.countedAs = this.cnt;
+  var removedNow = null;
+  if(this.cnt === this.k){
+    st.removed = true; removedNow = st;
+    this.removedList.push(st);
+    this.alive.splice(this.cur, 1);
+    if(this.cur >= this.alive.length) this.cur = 0;
+    this.cnt = 1;
+    if(st.color === "W") this.whiteRemoved++;
+  }else{
+    this.cnt++;
+    this.cur = (this.cur + 1) % this.alive.length;
+  }
+  if(this.alive.length === 1){ this.finished = true; this.phase = "done"; }
+  else if(this.story && this.phase === "main" && this.whiteRemoved === 14){ this.phase = "climax"; }
+  this.onEvent({counted: st, countedAs: this.countedAs, removed: removedNow, game: this});
+};
+Game.prototype.restartFromWhite = function(){
+  var idx = this.alive.findIndex(function(s){ return s.color === "W"; });
+  if(idx >= 0){ this.cur = idx; this.cnt = 1; }
+  this.countedId = null; this.countedAs = 0;
+  this.phase = "recount";
+};
+
+/* ================= 画面共通 ================= */
+function $(id){ return document.getElementById(id); }
+function showScreen(id){
+  document.querySelectorAll(".screen").forEach(function(s){ s.classList.remove("active"); });
+  $(id).classList.add("active");
+  window.scrollTo(0, 0);
+}
+function stoneSizePct(n){
+  if(n <= 10) return 13.5;
+  if(n <= 16) return 11.5;
+  if(n <= 22) return 10.2;
+  if(n <= 30) return 9.0;
+  return 7.8;
+}
+function renderBoard(boardEl, game){
+  boardEl.innerHTML = "";
+  var n = game.stones.length;
+  var size = stoneSizePct(n);
+  game.stones.forEach(function(st, i){
+    var ang = (-90 + i * 360 / n) * Math.PI / 180;
+    var x = 50 + 42.5 * Math.cos(ang);
+    var y = 50 + 42.5 * Math.sin(ang);
+    var d = document.createElement("div");
+    d.className = "stone " + (st.color === "W" ? "w" : "b");
+    d.style.left = x + "%"; d.style.top = y + "%";
+    d.style.width = size + "%"; d.style.aspectRatio = "1";
+    if(st.removed) d.classList.add("removed");
+    if(!game.finished && game.phase !== "climax" && !st.removed && game.alive[game.cur] === st){
+      d.classList.add(game.countedId === st.id ? "counting" : "next");
+    }
+    if(game.countedId === st.id && !st.removed) d.classList.add("counting");
+    var no = document.createElement("span");
+    no.className = "no"; no.textContent = st.label;
+    d.appendChild(no);
+    if(game.countedId === st.id && !st.removed){
+      var b = document.createElement("span");
+      b.className = "badge"; b.textContent = game.countedAs;
+      d.appendChild(b);
+    }
+    boardEl.appendChild(d);
+  });
+}
+function renderOrder(el, game, story){
+  if(game.removedList.length === 0){
+    el.innerHTML = '<span class="none">まだ外れた石はありません。</span>';
+    return;
+  }
+  var html = "<ol>";
+  game.removedList.forEach(function(st){
+    if(story){
+      html += "<li>" + (st.color === "W" ? "白石（継子）" : "黒石（実の子）") + " ― もとの位置 " + st.id + "</li>";
+    }else{
+      html += "<li>" + st.id + "番の石</li>";
+    }
+  });
+  html += "</ol>";
+  el.innerHTML = html;
+  el.scrollTop = el.scrollHeight;
+}
+
+/* 自動再生コントローラ */
+function AutoPlayer(game, render, onStop){
+  this.game = game; this.render = render; this.onStop = onStop || function(){};
+  this.timer = null;
+}
+AutoPlayer.prototype.toggle = function(){
+  if(this.timer){ this.stop(); return false; }
+  var self = this;
+  this.timer = setInterval(function(){
+    self.game.step();
+    self.render();
+    if(self.game.finished || self.game.phase === "climax"){ self.stop(); }
+  }, 250);
+  return true;
+};
+AutoPlayer.prototype.stop = function(){
+  if(this.timer){ clearInterval(this.timer); this.timer = null; this.onStop(); }
+};
+
+/* ================= タイトル画面の飾り ================= */
+(function(){
+  var ring = $("title-ring");
+  var center = document.createElement("div");
+  center.className = "ring-center serif";
+  center.innerHTML = "数えて<br>外して<br>最後は？";
+  ring.appendChild(center);
+  [...ARRANGEMENT].forEach(function(c, i){
+    var ang = (-90 + i * 360 / 30) * Math.PI / 180;
+    var d = document.createElement("div");
+    d.className = "dot " + (c === "W" ? "w" : "b");
+    d.style.left = (50 + 44 * Math.cos(ang)) + "%";
+    d.style.top = (50 + 44 * Math.sin(ang)) + "%";
+    ring.appendChild(d);
+  });
+})();
+
+/* ================= 物語モード ================= */
+var storyGame, storyAuto;
+function storyStones(){
+  return [...ARRANGEMENT].map(function(c, i){ return {id: i + 1, color: c, label: String(i + 1)}; });
+}
+function renderStory(){
+  var g = storyGame;
+  renderBoard($("story-board"), g);
+  var wLeft = g.alive.filter(function(s){ return s.color === "W"; }).length;
+  var bLeft = g.alive.filter(function(s){ return s.color === "B"; }).length;
+  $("story-w-left").textContent = wLeft;
+  $("story-b-left").textContent = bLeft;
+  $("story-removed").textContent = g.removedList.length;
+  renderOrder($("story-order"), g, true);
+  $("story-climax").classList.toggle("show", g.phase === "climax");
+  $("story-finish").classList.toggle("show", g.finished);
+  $("story-step").disabled = g.finished || g.phase === "climax";
+  $("story-auto").disabled = g.finished || g.phase === "climax";
+  var msg = "";
+  if(g.finished){
+    msg = "おしまいです。外れた順番を下で確かめてみましょう。";
+  }else if(g.phase === "climax"){
+    msg = "白石が14個外れたところで、物語は山場を迎えました。";
+  }else if(g.phase === "recount"){
+    msg = "数え直しの途中です。白石 " + wLeft + " 個・黒石 " + bLeft + " 個が残っています。";
+  }else if(g.removedList.length > 0){
+    var lastW = g.removedList[g.removedList.length - 1].color === "W";
+    msg = "ここまで外れたのは " + (lastW ? "" : "") + "白石 " + g.whiteRemoved + " 個・黒石 " + (g.removedList.length - g.whiteRemoved) + " 個です。";
+  }else{
+    msg = "「1つ進む」を押すと、1番の石から数え始めます。10番目の石が外れます。";
+  }
+  $("story-message").textContent = msg;
+}
+function initStory(){
+  if(storyAuto) storyAuto.stop();
+  storyGame = new Game({
+    k: 10, story: true, stones: storyStones(),
+    onEvent: function(ev){
+      if(ev.removed){ sndRemove(); }
+      else{ sndTick(); }
+      if(storyGame.phase === "climax"){ sndTurn(); }
+      if(storyGame.finished){ sndFinish(); }
+    }
+  });
+  storyAuto = new AutoPlayer(storyGame, renderStory, function(){ $("story-auto").textContent = "自動で進む"; });
+  renderStory();
+}
+$("story-step").addEventListener("click", function(){ storyGame.step(); renderStory(); });
+$("story-auto").addEventListener("click", function(){
+  var on = storyAuto.toggle();
+  $("story-auto").textContent = on ? "止める" : "自動で進む";
+  renderStory();
+});
+$("story-reset").addEventListener("click", function(){ initStory(); $("story-auto").textContent = "自動で進む"; });
+$("btn-recount").addEventListener("click", function(){
+  storyGame.restartFromWhite();
+  sndTurn();
+  renderStory();
+  $("story-message").textContent = "残った白石（もとの位置 " + storyGame.alive[storyGame.cur].id + "）を「1」として、同じ向きに数え直します。";
+});
+$("story-print").addEventListener("click", function(){ window.print(); });
+
+/* ================= 自由モード ================= */
+var freeGame, freeAuto;
+function freeStones(n){
+  var arr = [];
+  for(var i = 0; i < n; i++){ arr.push({id: i + 1, color: i % 2 === 0 ? "W" : "B", label: String(i + 1)}); }
+  return arr;
+}
+function renderFree(){
+  var g = freeGame;
+  renderBoard($("free-board"), g);
+  $("free-left").textContent = g.alive.length;
+  $("free-removed").textContent = g.removedList.length;
+  $("free-until").textContent = g.finished ? "―" : (g.k - g.cnt + 1) + " 石";
+  renderOrder($("free-order"), g, false);
+  $("free-finish").classList.toggle("show", g.finished);
+  if(g.finished){
+    $("free-finish-text").textContent = "最後に残ったのは " + g.alive[0].id + " 番の石です。";
+    $("free-message").textContent = "おしまいです。設定を変えて、もう一度試すこともできます。";
+  }else if(g.removedList.length === 0){
+    $("free-message").textContent = "「1つ進む」を押すと、1番の石から数え始めます。" + g.k + "番目の石が外れます。";
+  }else{
+    $("free-message").textContent = "外れた石は " + g.removedList.length + " 個。残りは " + g.alive.length + " 個です。最後に残る石を予想してみましょう。";
+  }
+  $("free-step").disabled = g.finished;
+  $("free-auto").disabled = g.finished;
+}
+function initFree(){
+  if(freeAuto) freeAuto.stop();
+  var n = parseInt($("free-n").value, 10);
+  var k = parseInt($("free-k").value, 10);
+  freeGame = new Game({
+    k: k, story: false, stones: freeStones(n),
+    onEvent: function(ev){
+      if(ev.removed){ sndRemove(); } else { sndTick(); }
+      if(freeGame.finished){ sndFinish(); }
+    }
+  });
+  freeAuto = new AutoPlayer(freeGame, renderFree, function(){ $("free-auto").textContent = "自動で進む"; });
+  renderFree();
+}
+(function(){
+  var selN = $("free-n"), selK = $("free-k"), i;
+  for(i = 5; i <= 41; i++){
+    var o = document.createElement("option"); o.value = i; o.textContent = i + " 個";
+    if(i === 15) o.selected = true;
+    selN.appendChild(o);
+  }
+  for(i = 2; i <= 12; i++){
+    var o2 = document.createElement("option"); o2.value = i; o2.textContent = i + " 番目ごと";
+    if(i === 3) o2.selected = true;
+    selK.appendChild(o2);
+  }
+})();
+$("free-start").addEventListener("click", function(){ initFree(); $("free-auto").textContent = "自動で進む"; });
+$("free-step").addEventListener("click", function(){ freeGame.step(); renderFree(); });
+$("free-auto").addEventListener("click", function(){
+  var on = freeAuto.toggle();
+  $("free-auto").textContent = on ? "止める" : "自動で進む";
+  renderFree();
+});
+$("free-reset").addEventListener("click", function(){ initFree(); $("free-auto").textContent = "自動で進む"; });
+
+/* ================= 画面遷移・音切替 ================= */
+$("btn-to-story").addEventListener("click", function(){ initStory(); showScreen("screen-story"); });
+$("btn-to-free").addEventListener("click", function(){ initFree(); showScreen("screen-free"); });
+$("btn-to-help").addEventListener("click", function(){ showScreen("screen-help"); });
+document.querySelectorAll("[data-back]").forEach(function(b){
+  b.addEventListener("click", function(){
+    if(storyAuto) storyAuto.stop();
+    if(freeAuto) freeAuto.stop();
+    $("story-auto").textContent = "自動で進む";
+    $("free-auto").textContent = "自動で進む";
+    showScreen("screen-title");
+  });
+});
+document.querySelectorAll(".sound-toggle").forEach(function(b){
+  b.addEventListener("click", function(){
+    soundOn = !soundOn;
+    document.querySelectorAll(".sound-toggle").forEach(function(x){ x.textContent = soundOn ? "🔊" : "🔇"; });
+    if(soundOn) sndTick();
+  });
+});
+
+/* ================= 印刷用ダイアグラム（SVG） ================= */
+(function(){
+  var NS = "http://www.w3.org/2000/svg";
+  var svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 400 400");
+  svg.setAttribute("width", "118mm"); svg.setAttribute("height", "118mm");
+  var ring = document.createElementNS(NS, "circle");
+  ring.setAttribute("cx", 200); ring.setAttribute("cy", 200); ring.setAttribute("r", 168);
+  ring.setAttribute("fill", "none"); ring.setAttribute("stroke", "#bbb"); ring.setAttribute("stroke-dasharray", "3 5");
+  svg.appendChild(ring);
+  [...ARRANGEMENT].forEach(function(c, i){
+    var ang = (-90 + i * 360 / 30) * Math.PI / 180;
+    var x = 200 + 168 * Math.cos(ang), y = 200 + 168 * Math.sin(ang);
+    var cir = document.createElementNS(NS, "circle");
+    cir.setAttribute("cx", x); cir.setAttribute("cy", y); cir.setAttribute("r", 17);
+    cir.setAttribute("fill", c === "W" ? "#fff" : "#222");
+    cir.setAttribute("stroke", "#000"); cir.setAttribute("stroke-width", "1.6");
+    svg.appendChild(cir);
+    var t = document.createElementNS(NS, "text");
+    t.setAttribute("x", x); t.setAttribute("y", y + 4.5);
+    t.setAttribute("text-anchor", "middle"); t.setAttribute("font-size", "12.5");
+    t.setAttribute("fill", c === "W" ? "#000" : "#fff");
+    t.textContent = i + 1;
+    svg.appendChild(t);
+  });
+  var c1 = document.createElementNS(NS, "text");
+  c1.setAttribute("x", 200); c1.setAttribute("y", 192); c1.setAttribute("text-anchor", "middle");
+  c1.setAttribute("font-size", "15"); c1.textContent = "継子立て 初期配置";
+  svg.appendChild(c1);
+  var c2 = document.createElementNS(NS, "text");
+  c2.setAttribute("x", 200); c2.setAttribute("y", 214); c2.setAttribute("text-anchor", "middle");
+  c2.setAttribute("font-size", "11.5"); c2.setAttribute("fill", "#444");
+  c2.textContent = "1番から時計回りに数えます";
+  svg.appendChild(c2);
+  $("print-diagram").appendChild(svg);
+})();
+</script>
+</body>
+</html>
